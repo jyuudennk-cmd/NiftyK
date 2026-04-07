@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>@nifty 安心家電サポート 習熟チェック</title>
+    
+    <style>
+        :root { 
+            --nifty-blue: #0076C0; /* @niftyブルー */
+            --light-blue: #E1F5FE; 
+            --accent: #FF6F00; /* アクセントオレンジ */
+            --text: #333333; 
+            --card-bg: #ffffff;
+        }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background: #f4f9fc; margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; -webkit-user-select: none; color: var(--text); }
+        
+        header { 
+            background: linear-gradient(135deg, #005A9C 0%, var(--nifty-blue) 100%); 
+            color: white; width: 100%; text-align: center; padding: 16px 0; 
+            box-shadow: 0 4px 12px rgba(0, 118, 192, 0.3); 
+            position: sticky; top: 0; z-index: 100; 
+            border-bottom: 2px solid #fff;
+        }
+        h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.05em; font-weight: bold; }
+        .update-info { font-size: 0.75rem; color: #B3E5FC; margin-top: 4px; font-weight: bold; }
+        
+        .progress-container { width: 100%; background: #B3E5FC; height: 6px; }
+        #progress-bar { background: var(--accent); width: 0%; height: 100%; transition: 0.4s ease-out; }
+
+        .stat-area { font-size: 0.8rem; margin-top: 15px; opacity: 0.8; color: var(--nifty-blue); font-weight: bold; letter-spacing: 0.05em; }
+
+        .container { width: 90%; max-width: 400px; margin-top: 20px; perspective: 1000px; }
+        .card { width: 100%; height: 380px; position: relative; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
+        .card.is-flipped { transform: rotateY(180deg); }
+        
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 25px; box-sizing: border-box; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); background: var(--card-bg); color: var(--text); border: 1px solid #B3E5FC; }
+        
+        .card-front { border-top: 8px solid var(--nifty-blue); }
+        .card-back { transform: rotateY(180deg); background: #fdfdfd; border: 3px solid var(--nifty-blue); }
+        
+        .cat-badge { position: absolute; top: 15px; left: 15px; background: linear-gradient(90deg, var(--nifty-blue), #0288D1); padding: 4px 12px; border-radius: 20px; font-size: 0.7rem; color: white; font-weight: bold; letter-spacing: 0.05em; }
+        .question { font-size: 1.15rem; font-weight: bold; line-height: 1.5; text-align: center; color: var(--text); }
+        .answer { font-size: 1.05rem; line-height: 1.6; text-align: left; width: 100%; color: var(--text); }
+        .answer strong { color: var(--accent); border-bottom: 2px solid rgba(255, 111, 0, 0.2); }
+        
+        .tap-hint { margin-top: 25px; color: #81D4FA; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: bold; opacity: 0.9; }
+
+        .controls { margin-top: 25px; display: flex; gap: 12px; width: 90%; max-width: 400px; }
+        button { flex: 1; padding: 16px; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 0.95rem; transition: 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        button:active { transform: scale(0.96); }
+        .btn-check { background: var(--nifty-blue); color: white; }
+        .btn-next { background: #E0E0E0; color: #333; }
+        
+        .btn-reset { margin-top: 20px; background: transparent; color: #0288D1; text-decoration: underline; font-size: 0.75rem; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>@nifty 安心家電サポート 習熟</h1>
+    <div class="update-info">生活家電・住設 総合サポート商材</div>
+</header>
+<div class="progress-container"><div id="progress-bar"></div></div>
+<div class="stat-area" id="stat-text">Ready...</div>
+
+<div class="container">
+    <div class="card" id="card" onclick="this.classList.toggle('is-flipped')">
+        <div class="card-face card-front">
+            <span class="cat-badge" id="cat-display">-</span>
+            <div class="question" id="q-display">タップして開始</div>
+            <div class="tap-hint">Tap to Flip</div>
+        </div>
+        <div class="card-face card-back">
+            <div class="answer" id="a-display">---</div>
+            <div class="tap-hint" style="color:var(--nifty-blue)">Back</div>
+        </div>
+    </div>
+</div>
+
+<div class="controls">
+    <button class="btn-check" onclick="markAsLearned()">覚えた</button>
+    <button class="btn-next" onclick="nextCard()">次へ</button>
+</div>
+
+<button class="btn-reset" onclick="resetProgress()">進捗リセット</button>
+
+<script>
+    const allData = [
+        // ■概要・料金
+        { cat: "基本", q: "「@nifty 安心家電サポート」の月額料金はいくらですか？", a: "<strong>月額715円（税込）</strong>です。" },
+        { cat: "期間", q: "お申し込み月と翌月の月額費用はどうなりますか？", a: "「待機期間」となるため、<strong>月額費用は無料（0円）</strong>です。" },
+        { cat: "期間", q: "実際の補償（サービス利用）はいつから開始されますか？", a: "<strong>「お申し込み受付日の翌々月1日」</strong>からです。（※待機期間中に発生した故障は対象外）" },
+        { cat: "手続", q: "補償を受けるために、事前の「機器登録」は必要ですか？", a: "<strong>不要</strong>です。お持ちの家電がまるごと対象になります。" },
+
+        // ■対象範囲
+        { cat: "条件", q: "補償対象となる家電の「購入からの期間」の条件は？", a: "新品としての<strong>購入日から「5年以内」</strong>の機器に限ります。" },
+        { cat: "対象", q: "対象となる家電・住設機器は、何品目以上ありますか？", a: "国内外様々なメーカーの<strong>「50品目以上」</strong>が対象です。" },
+        { cat: "対象", q: "具体的にどのようなものが対象になりますか？", a: "冷蔵庫・洗濯機等の生活家電から、<strong>給湯器やIHヒーター等の住宅設備機器</strong>まで幅広く対象です。" },
+        { cat: "対象外", q: "パソコンやスマホは対象に含まれますか？", a: "<strong>対象外</strong>です。（PC・スマホの補償は「@nifty 安心メールパック」の領域です）" },
+        { cat: "対象外", q: "設置場所による対象外条件はありますか？", a: "<strong>浴室や脱衣所に設置された機器</strong>は対象外です。（※ただし「洗濯機」は除きます）" },
+
+        // ■補償内容
+        { cat: "上限", q: "1回あたりの修理費用の上限額はいくらですか？", a: "1回あたり<strong>最大50,000円（税込）</strong>までカバーされます。（超えた分は実費）" },
+        { cat: "上限", q: "年間で利用できる修理金額の「合計上限」はいくらですか？", a: "年間合計<strong>150,000円（税込）</strong>まで利用可能です。" },
+        { cat: "費用", q: "修理代金が上限（5万円）に収まる場合、自己負担金（免責）は発生しますか？", a: "発生しません。<strong>自己負担0円</strong>で修理が受けられます。" },
+        { cat: "原因", q: "自然故障だけでなく「落として壊した（破損）」も対象になりますか？", a: "<strong>対象になります。</strong> 落下、衝突などの突発的な破損もカバーされます。" },
+        { cat: "原因", q: "「メーカー保証期間内（通常1年以内）」の自然故障はどうなりますか？", a: "本特典の対象外となります。<strong>直接メーカーへお問い合わせ</strong>いただく必要があります。" },
+        { cat: "原因", q: "落雷や地震で壊れた場合は対象になりますか？", a: "無料修理の<strong>対象外</strong>です。（火災・落雷・地震・盗難等は有償修理対応となります）" },
+
+        // ■実務・コンプラ
+        { cat: "実務", q: "発送修理となった場合、お客様の送料負担はありますか？", a: "発送修理となった場合でも、お客様の<strong>送料負担はありません（送料無料）</strong>。" },
+        { cat: "実務", q: "お客様がサポートセンターへ電話する際、手元に準備しておくものは何ですか？", a: "加入状況を確認するため、ご自身の<strong>「@nifty ID」</strong>をご用意いただく必要があります。" },
+        { cat: "実務", q: "業者の見積もりが出た後で「修理をキャンセル」した場合、費用はかかりますか？", a: "<strong>かかります。</strong> キャンセルした場合や修理不可だった場合でも、検証費用や出張費用はお客様負担となります。" },
+        { cat: "実務", q: "修理に出す際、録画機器などの「データ」の保証はしてくれますか？", a: "保証されません。初期化される場合があるため、<strong>必ず事前にお客様自身でバックアップ</strong>を取る必要があります。" },
+        { cat: "提案", q: "「@nifty 安心メールパック」とはどのようにセット提案すべきですか？", a: "「メールパックは<strong>スマホ・デジタル機器</strong>、家電サポートは<strong>生活家電・給湯器</strong>」と棲み分け、家中の電化製品をフルカバーする保険としてご提案します。" }
+    ];
+
+    const STORAGE_KEY = 'niftyHomeAppliance_202604';
+
+    let learnedIndexes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let currentIndex = 0;
+
+    function updateDisplay() {
+        const remaining = allData.filter((_, i) => !learnedIndexes.includes(i));
+        const progress = (learnedIndexes.length / allData.length) * 100;
+        
+        document.getElementById('progress-bar').style.width = progress + '%';
+        document.getElementById('stat-text').textContent = `習得済み: ${learnedIndexes.length} / 全${allData.length}問`;
+
+        if (remaining.length === 0) {
+            document.getElementById('cat-display').textContent = "MASTER";
+            document.getElementById('q-display').innerHTML = "安心家電サポートの提案を<br>完全習得しました！";
+            document.getElementById('a-display').innerHTML = "安心メールパックとの<strong>「W（ダブル）提案」</strong>で、<br>お客様の生活全体を守るフィットコンサルを実現してください！";
+            document.getElementById('card').classList.remove('is-flipped');
+            return;
+        }
+
+        while (learnedIndexes.includes(currentIndex)) {
+            currentIndex = (currentIndex + 1) % allData.length;
+        }
+
+        const data = allData[currentIndex];
+        document.getElementById('cat-display').textContent = data.cat;
+        document.getElementById('q-display').innerHTML = data.q;
+        document.getElementById('a-display').innerHTML = data.a;
+        document.getElementById('card').classList.remove('is-flipped');
+    }
+
+    function markAsLearned() {
+        if (!learnedIndexes.includes(currentIndex)) {
+            learnedIndexes.push(currentIndex);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(learnedIndexes));
+            nextCard();
+        }
+    }
+
+    function nextCard() {
+        currentIndex = (currentIndex + 1) % allData.length;
+        updateDisplay();
+    }
+
+    function resetProgress() {
+        if (confirm('進捗をリセットして最初から学習しますか？')) {
+            learnedIndexes = [];
+            localStorage.removeItem(STORAGE_KEY);
+            currentIndex = 0;
+            updateDisplay();
+        }
+    }
+
+    updateDisplay();
+</script>
+</body>
+</html>
